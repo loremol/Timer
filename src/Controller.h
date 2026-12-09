@@ -5,8 +5,12 @@
 #include "Frame.h"
 #include "ControllerInterface.h"
 #include "Timer.h"
+#include <functional>
 #include <map>
 #include <thread>
+
+using namePrompt = std::function<wxString(const wxString &message, const wxString &caption,
+                                          const wxString &defaultValue)>;
 
 class controller : public controllerInterface {
 public:
@@ -60,6 +64,8 @@ public:
 
     [[nodiscard]] const std::string &getDateFormat() const override;
 
+    void setNamePrompt(namePrompt prompt);
+
 private:
     void saveAndClose();
 
@@ -85,6 +91,9 @@ private:
     std::shared_ptr<timer> selectedTimer{nullptr};
     std::string timerFormat{"%M:%S"};
     std::string dateFormat{"%H:%M:%S, %d %B %Y"};
+    namePrompt promptName{[](const wxString &message, const wxString &caption, const wxString &defaultValue) {
+        return wxGetTextFromUser(message, caption, defaultValue);
+    }};
 
 };
 

@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 #include <wx/wx.h>
+#include <chrono>
+#include <functional>
+#include <thread>
 #include "../src/App.h"
 
 wxIMPLEMENT_APP_NO_MAIN(app);
@@ -18,8 +21,12 @@ protected:
         myApp = new app();
         wxApp::SetInstance(myApp);
         wxEntryStart(argc, argv);
+        // Log to stderr: a GUI log dialog would block the test, and flushing one
+        // in wxEntryCleanup() after myApp is deleted crashes.
+        delete wxLog::SetActiveTarget(new wxLogStderr);
         myApp->OnInit();
         con = myApp->c;
+        con->setNamePrompt([](auto &, auto &, auto &) { return wxString("Test timer"); });
     }
 
     void TearDown() override {
@@ -35,6 +42,20 @@ protected:
 
     void updateThreadCount() {
         threads = con->getThreads().size();
+    }
+
+    frame *view() {
+        return dynamic_cast<frame *>(con->getView());
+    }
+
+    // Processes pending wx events (e.g. those posted by timer threads) until cond() holds.
+    static bool pumpUntil(const std::function<bool()> &cond, int timeoutMs = 3000) {
+        for (int waited = 0; waited < timeoutMs; waited += 20) {
+            wxYield();
+            if (cond()) return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        return cond();
     }
 };
 
@@ -59,4 +80,27 @@ TEST_F(controllerTest, Threads) {
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     EXPECT_EQ(myApp->c->getSelectedTimer()->isRunning(), false);
     EXPECT_EQ(myApp->c->getThreads().size(), threads);
+}
+
+// Prompt stub: the first call cancels (wxGetTextFromUser returns "" on Cancel);
+// any later call would answer "fallback".
+static namePrompt cancellingPrompt(int &calls) {
+    return [&calls](auto &, auto &, auto &) { return ++calls == 1 ? wxString() : wxString("fallback"); };
+}
+
+TEST_F(controllerTest, CancellingNewTimerCreatesNothing) {
+    int calls = 0;
+    con->setNamePrompt(cancellingPrompt(calls));
+    con->createNewTimer();
+    EXPECT_EQ(calls, 1);
+    EXPECT_TRUE(con->getTimers().empty());
+}
+
+TEST_F(controllerTest, CancellingRenameKeepsName) {
+    con->createNewTimer();
+    int calls = 0;
+    con->setNamePrompt(cancellingPrompt(calls));
+    con->renameSelectedTimer();
+    EXPECT_EQ(calls, 1);
+    EXPECT_EQ(con->getSelectedTimer()->getName(), "Test timer");
 }
