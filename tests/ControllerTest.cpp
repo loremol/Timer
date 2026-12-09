@@ -104,3 +104,46 @@ TEST_F(controllerTest, CancellingRenameKeepsName) {
     EXPECT_EQ(calls, 1);
     EXPECT_EQ(con->getSelectedTimer()->getName(), "Test timer");
 }
+
+TEST_F(controllerTest, DeletingFirstTimerSelectsNext) {
+    con->createNewTimer();
+    con->createNewTimer();
+    auto second = con->getTimers()[1];
+    view()->timerList()->SetSelection(0);
+    con->updateTimerView();
+
+    con->deleteSelectedTimer();
+
+    ASSERT_EQ(con->getTimers().size(), 1u);
+    ASSERT_NE(con->getSelectedTimer(), nullptr);
+    EXPECT_EQ(con->getSelectedTimer(), second);
+    EXPECT_EQ(view()->timerList()->GetSelection(), 0);
+    con->createNewTimer(); // segfaulted when nothing was selected
+    EXPECT_EQ(con->getTimers().size(), 2u);
+}
+
+TEST_F(controllerTest, DeletingLastTimerSelectsPrevious) {
+    con->createNewTimer();
+    con->createNewTimer();
+    auto first = con->getTimers()[0];
+    view()->timerList()->SetSelection(1);
+    con->updateTimerView();
+
+    con->deleteSelectedTimer();
+
+    ASSERT_EQ(con->getTimers().size(), 1u);
+    EXPECT_EQ(con->getSelectedTimer(), first);
+    EXPECT_EQ(view()->timerList()->GetSelection(), 0);
+}
+
+TEST_F(controllerTest, DeletingOnlyTimerClearsSelection) {
+    con->createNewTimer();
+
+    con->deleteSelectedTimer();
+
+    EXPECT_TRUE(con->getTimers().empty());
+    EXPECT_EQ(con->getSelectedTimer(), nullptr);
+    EXPECT_EQ(view()->timerList()->GetSelection(), wxNOT_FOUND);
+    con->createNewTimer();
+    EXPECT_EQ(con->getTimers().size(), 1u);
+}

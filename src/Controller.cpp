@@ -18,10 +18,6 @@ controller::controller() : view(new frame("Timer", this)) {
 void controller::createNewTimer() {
     try {
         std::string suggestedName = "Timer " + std::to_string(timers.size() + 1);
-        if (!timers.empty()) {
-            if (selectedTimer->getName() == suggestedName)
-                suggestedName = "Timer " + std::to_string(timers.size() + 1);
-        }
         // An empty answer means the user cancelled.
         wxString newName = promptName("Enter the new timer's name (it shouldn't be empty):", "New timer",
                                       suggestedName);
@@ -45,15 +41,18 @@ void controller::deleteSelectedTimer() {
                                           [this](const std::shared_ptr<timer> &timer) -> bool {
                                               return selectedTimer == timer;
                                           });
-        timers.erase(timerToDelete);
         int index = static_cast<int>(std::distance(timers.begin(), timerToDelete));
+        timers.erase(timerToDelete);
         view->timerList()->Delete(index);
-        view->timerList()->Select(index - 1);
 
-        if (index > 0)
-            selectedTimer = timers[index - 1];
-        else
+        if (timers.empty()) {
             selectedTimer = nullptr;
+        } else {
+            // Prefer the previous timer; when the first one was deleted, select the new first one.
+            int newIndex = index > 0 ? index - 1 : 0;
+            view->timerList()->Select(newIndex);
+            selectedTimer = timers[newIndex];
+        }
 
         updateTimerView();
     }
