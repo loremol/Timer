@@ -172,3 +172,17 @@ TEST_F(controllerTest, SpinControlsEnabledForStoppedTimerWhileAnotherRuns) {
     ASSERT_FALSE(con->getSelectedTimer()->isRunning());
     for (auto *spinCtrl: view()->timeControls()) EXPECT_TRUE(spinCtrl->IsEnabled());
 }
+
+TEST_F(controllerTest, DatesClearedWhenTimerFinishesOnItsOwn) {
+    con->createNewTimer();
+    for (auto *spinCtrl: view()->timeControls()) spinCtrl->SetValue(0);
+    view()->timeControls()[5]->SetValue(1); // seconds
+    con->updateSelectedTimerDuration();
+    con->startSelectedTimer();
+    ASSERT_TRUE(pumpUntil([&] { return !view()->startDate()->GetLabel().empty(); }));
+
+    ASSERT_TRUE(pumpUntil([&] { return con->getThreads().empty(); }));
+
+    EXPECT_EQ(view()->startDate()->GetLabel().ToStdString(), "");
+    EXPECT_EQ(view()->endDate()->GetLabel().ToStdString(), "");
+}

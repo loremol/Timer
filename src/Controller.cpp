@@ -107,6 +107,8 @@ void controller::eraseTimerThread(const std::string &threadId) {
     }
     updateRemainingTime();
     updateControls();
+    updateTimerDates();
+    layoutView();
 }
 
 std::string controller::stringifyThreadId(const std::thread::id &threadId) {
