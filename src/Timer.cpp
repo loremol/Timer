@@ -104,6 +104,8 @@ void timer::setName(const std::string &s) {
 }
 
 void timer::setDuration(int newDuration) {
+    // The running thread keeps its own end point, so a new duration could not be honoured.
+    if (isRunning()) return;
     timerDuration = duration_cast<milliseconds>(static_cast<seconds>(newDuration));
     if (state == Stopped)
         remainingTime = timerDuration;

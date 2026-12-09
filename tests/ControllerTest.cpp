@@ -147,3 +147,28 @@ TEST_F(controllerTest, DeletingOnlyTimerClearsSelection) {
     con->createNewTimer();
     EXPECT_EQ(con->getTimers().size(), 1u);
 }
+
+TEST_F(controllerTest, SpinControlsLockedWhileRunning) {
+    con->createNewTimer();
+    con->startSelectedTimer();
+    // The Start button is disabled once the TimerStarted event has been handled.
+    ASSERT_TRUE(pumpUntil([&] { return !view()->getStartButton()->IsEnabled(); }));
+
+    for (auto *spinCtrl: view()->timeControls()) EXPECT_FALSE(spinCtrl->IsEnabled());
+
+    con->stopSelectedTimer();
+    for (auto *spinCtrl: view()->timeControls()) EXPECT_TRUE(spinCtrl->IsEnabled());
+}
+
+TEST_F(controllerTest, SpinControlsEnabledForStoppedTimerWhileAnotherRuns) {
+    con->createNewTimer();
+    con->createNewTimer(); // selected: index 1
+    con->startSelectedTimer();
+    ASSERT_TRUE(pumpUntil([&] { return !view()->getStartButton()->IsEnabled(); }));
+
+    view()->timerList()->SetSelection(0);
+    con->updateTimerView();
+
+    ASSERT_FALSE(con->getSelectedTimer()->isRunning());
+    for (auto *spinCtrl: view()->timeControls()) EXPECT_TRUE(spinCtrl->IsEnabled());
+}

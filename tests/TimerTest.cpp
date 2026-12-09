@@ -47,3 +47,17 @@ TEST_F(timerTest, FormatRemainingTime) {
     if (runningTimer.joinable())
         runningTimer.join();
 }
+TEST_F(timerTest, SetDurationIgnoredWhileRunning) {
+    t->setDuration(5);
+    std::thread runningTimer{[this]() { t->start(); }};
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    ASSERT_TRUE(t->isRunning());
+    auto endBefore = t->getEndDate().getPoint().time_since_epoch().count();
+
+    t->setDuration(60);
+
+    EXPECT_EQ(t->getDuration(), 5);
+    EXPECT_EQ(t->getEndDate().getPoint().time_since_epoch().count(), endBefore);
+    t->requestStop();
+    runningTimer.join();
+}

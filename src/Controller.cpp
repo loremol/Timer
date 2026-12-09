@@ -236,6 +236,8 @@ void controller::updateControls() {
         view->getStopButton()->Show(false);
         return;
     }
+    for (auto *spinCtrl: view->timeControls())
+        spinCtrl->Enable(!selectedTimer->isRunning());
     if (selectedTimer->isRunning()) {
         view->getStartButton()->Enable(false);
         view->getStopButton()->Enable(true);
